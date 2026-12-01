@@ -5,7 +5,7 @@ name: Release
 # and publishes only when `publish` is checked. See docs/releasing.md.
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', '!v*-zh*']  # 简体中文版由 windows-zh.yml 发布
   workflow_dispatch:
     inputs:
       publish:

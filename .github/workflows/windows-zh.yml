@@ -1,0 +1,125 @@
+name: Windows 简体中文版
+
+# The Chinese localization fork ships a single Windows installer per release. Tag a
+# commit `v<version>-zh.<n>` (the app version itself stays the upstream semver, so the
+# in-app updater can compare it with what users run). Pushing the tag builds the NSIS
+# installer with the updater signature, writes latest.json, and publishes the release.
+# A manual run only builds and uploads the artifacts, unless `publish` is checked.
+on:
+  push:
+    tags: ['v*-zh.*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: '创建 GitHub Release（标签为 v<version>-zh.1 或已推送的标签）'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-zh-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      RELEASE_TARGET: windows-x86_64
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - name: Read the version
+        id: version
+        shell: bash
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ ! -s "releases/$version-zh.md" ]; then
+            echo "::error::releases/$version-zh.md is missing or empty."
+            exit 1
+          fi
+
+      - name: Build the installer
+        run: node scripts/release/build.mjs windows-x86_64
+
+      - name: Collect the release assets
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir -p assets
+          cp release/"$VERSION"/* assets/
+          ls -l assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pandacode-${{ steps.version.outputs.version }}-zh-windows-x86_64
+          path: release/${{ steps.version.outputs.version }}/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Write the updater manifest
+        if: startsWith(github.ref, 'refs/tags/') || inputs.publish
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}-zh.1', steps.version.outputs.version) }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          node - "$VERSION" "$TAG" "$REPOSITORY" <<'NODE'
+          const fs = require('node:fs');
+          const [version, tag, repository] = process.argv.slice(2);
+          const asset = 'PandaCode-Windows-x64-setup.exe';
+          const signature = fs.readFileSync(`assets/${asset}.sig`, 'utf8').trim();
+          const notes = fs.readFileSync(`releases/${version}-zh.md`, 'utf8').trim();
+          const manifest = {
+            version,
+            notes,
+            pub_date: new Date().toISOString(),
+            platforms: { 'windows-x86_64': { signature, url: `https://github.com/${repository}/releases/download/${tag}/${asset}` } },
+          };
+          fs.writeFileSync('assets/latest.json', `${JSON.stringify(manifest, null, 2)}\n`);
+          console.log(`latest.json: ${version} for windows-x86_64 at ${tag}`);
+          NODE
+          ls -l assets
+
+      - name: Create the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/') || inputs.publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          tag="${{ github.ref_type == 'tag' && github.ref_name || format('v{0}-zh.1', steps.version.outputs.version) }}"
+          {
+            cat "releases/$VERSION-zh.md"
+            printf '\n\n---\n\n'
+            printf '安装包：`PandaCode-Windows-x64-setup.exe`（Windows 10/11 x64，安装到当前用户）。\n'
+            printf '应用内更新清单：`latest.json`，签名文件：`PandaCode-Windows-x64-setup.exe.sig`。\n'
+          } > notes.md
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" assets/* --clobber
+            gh release edit "$tag" --title "PandaCode $VERSION 简体中文版" --notes-file notes.md --latest
+          else
+            gh release create "$tag" assets/* --title "PandaCode $VERSION 简体中文版" --notes-file notes.md --latest --target "$GITHUB_SHA"
+          fi
