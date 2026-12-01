@@ -1,3 +1,4 @@
+import { getLocale, onLocaleChange } from './i18n';
 import { escape, icon } from './dom.ts';
 import type { VoiceDestination, VoiceLocalModel, VoiceProfile } from './voice-types.ts';
 
@@ -8,16 +9,23 @@ const COMMON_LANGUAGES = ['en', 'zh', 'es', 'hi', 'ar', 'fr', 'pt', 'ru', 'ja', 
  * catalog; WebKit names them all). Used only when DisplayNames gives back the code itself;
  * `tests/voice-local-settings.spec.ts` fails if a catalog language shows unnamed. */
 const FALLBACK_NAMES: Readonly<Record<string, string>> = { ba: 'Bashkir', bo: 'Tibetan' };
+/** The same two codes in Chinese: `Intl` in a Chinese locale answers with the bare code for them. */
+const FALLBACK_NAMES_ZH: Readonly<Record<string, string>> = { ba: '巴什基尔语', bo: '藏语' };
 
 let displayNames: Intl.DisplayNames | null | undefined;
-/** An English display name for a language code; unknown codes show as written. */
+let displayNamesLocale = '';
+// Language names follow the interface language, so a Chinese window lists 英语 and 中文.
+onLocaleChange(() => { displayNames = undefined; });
+/** A display name for a language code in the interface language; unknown codes show as written. */
 export function languageName(code: string): string {
-  if (displayNames === undefined) {
-    try { displayNames = new Intl.DisplayNames(['en'], { type: 'language' }); } catch { displayNames = null; }
+  if (displayNames === undefined || displayNamesLocale !== getLocale()) {
+    displayNamesLocale = getLocale();
+    try { displayNames = new Intl.DisplayNames([displayNamesLocale], { type: 'language' }); } catch { displayNames = null; }
   }
   let name: string | undefined;
   try { name = displayNames?.of(code); } catch { name = undefined; }
-  return name && name.toLowerCase() !== code.toLowerCase() ? name : FALLBACK_NAMES[code] ?? name ?? code;
+  const fallback = getLocale() === 'zh-CN' ? FALLBACK_NAMES_ZH : FALLBACK_NAMES;
+  return name && name.toLowerCase() !== code.toLowerCase() ? name : fallback[code] ?? name ?? code;
 }
 
 function languageRank(code: string): number {
