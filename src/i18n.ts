@@ -1,4 +1,3 @@
-import './i18n.css';
 import { ZH_EXTRA } from './i18n-extra';
 
 /**

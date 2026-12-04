@@ -8,7 +8,7 @@
 --type-display-leading:1.15;--type-title-leading:1.25;--type-heading-leading:1.3;--type-prose-leading:1.6;--type-subheading-leading:1.4;--type-body-leading:1.4;--type-meta-leading:1.4;--type-caption-leading:1.3;
 --tracking-tight:-.01em;--tracking-none:0;--tracking-caps:.05em;
 /* --sans and --mono are defined only here. styles.css :root sets font-family:var(--sans). A sheet that imports only tokens.css still has both. */
---sans:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 --mono-size:var(--type-meta);
 --type-prose-compact-leading:1.25;--leading-code:1.55;
 --code-inline-size:.9em;--md-heading-lg:1.19em;--md-cite-size:.82em;--md-katex-size:1.05em;
