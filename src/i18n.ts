@@ -1965,6 +1965,11 @@ const translateSchedulePhrase = (value: string): string => {
 };
 
 const PATTERNS: Pattern[] = [
+  [/^All commits \((\d+)\)$/, match => `所有提交（${match[1]}）`],
+  [/^No changes against (.+)$/, match => `与 ${match[1]} 相比没有改动`],
+  [/^#(\d+) merged — task settled( · worktree removed)?$/, match => `#${match[1]} 已合并，任务已完成${match[2] ? ' · 已移除工作树' : ''}`],
+  [/^(\d+) of (\d+) steps done$/, match => `已完成 ${match[1]} / ${match[2]} 步`],
+  [/^Manage in Remote access: (.+)$/, match => `在远程访问中管理：${match[1]}`],
   [/^Version (.+)$/i, match => `版本 ${translateCore(match[1])}`],
   [/^Update (.+)$/i, match => `更新 ${translateCore(match[1])}`],
   [/^(.+) update details$/i, match => chineseSuffix(translateCore(match[1]), '更新详情')],

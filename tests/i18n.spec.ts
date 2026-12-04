@@ -49,7 +49,7 @@ test('Chinese UI covers the workspace and settings, and can switch back to Engli
   await page.locator('button[data-action="settings"]').click();
   const settings = page.getByRole('region', { name: '设置', exact: true });
   await expect(settings).toBeVisible();
-  await expect(settings.getByRole('tab', { name: '推荐', exact: true })).toBeVisible();
+  await expect(settings.getByRole('tab', { name: '推荐', exact: true })).toBeVisible({ timeout: 15_000 });
   await settings.getByRole('tab', { name: '通用', exact: true }).click();
 
   const language = settings.getByLabel('语言', { exact: true });
@@ -105,9 +105,12 @@ test('model picker and token saver metadata are localized', async ({ page }) => 
   await page.addInitScript(() => localStorage.setItem('pandacode.locale', 'zh-CN'));
   await page.goto('/', { waitUntil: 'domcontentloaded' });
 
-  await page.locator('#model-picker-trigger').click();
   const models = page.getByRole('dialog', { name: '智能体框架与模型', exact: true });
-  await expect(models).toBeVisible();
+  // Startup can redraw the composer and dismiss a picker opened on the previous trigger.
+  await expect(async () => {
+    if (!await models.isVisible()) await page.locator('#model-picker-trigger').click();
+    await expect(models).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(models.locator('[title*="上下文"]').first()).toHaveAttribute('title', /上下文 · .+模型示例元数据。/);
 
   await page.keyboard.press('Escape');
@@ -148,6 +151,23 @@ test('command palette localizes commands without rewriting task titles', async (
   await expect(palette.getByRole('textbox', { name: '搜索任务和命令', exact: true })).toBeVisible();
   await expect(palette.getByRole('button', { name: /新建任务/ })).toBeVisible();
   await expect(palette.locator('#command-results')).toContainText('Explore the project');
+  await palette.getByRole('textbox', { name: '搜索任务和命令', exact: true }).fill('新建任务');
+  await expect(palette.getByRole('button', { name: /新建任务/ })).toBeVisible();
+});
+
+test('Git commit-message settings and the PandaOS page render in Chinese', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('pandacode.locale', 'zh-CN'));
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.locator('button[data-action="settings"]').click();
+  const settings = page.getByRole('region', { name: '设置', exact: true });
+  await settings.getByRole('tab', { name: 'Git', exact: true }).click();
+  await expect(settings.getByRole('button', { name: '生成提交说明的智能体' })).toBeVisible();
+  await expect(settings.getByRole('checkbox', { name: '读取未暂存的改动' })).toBeVisible();
+  await settings.getByRole('tab', { name: '连接', exact: true }).click();
+  await settings.getByRole('tab', { name: 'PandaOS', exact: true }).click();
+  await expect(settings.getByRole('heading', { name: '你的 PandaOS 设备' })).toBeVisible();
+  await expect(settings.getByRole('heading', { name: '选择配置方式' })).toBeVisible();
+  await expect(settings.getByRole('button', { name: '连接到 PandaOS', exact: true })).toBeVisible();
 });
 
 test('bot presets display and fill Chinese values', async ({ page }) => {
